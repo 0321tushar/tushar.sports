@@ -61,7 +61,10 @@ function safeEspnUrl(url) {
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" &&
-      (parsed.hostname === "espn.com" || parsed.hostname.endsWith(".espn.com"))
+      (parsed.hostname === "espn.com" ||
+        parsed.hostname.endsWith(".espn.com") ||
+        parsed.hostname === "espn.in" ||
+        parsed.hostname.endsWith(".espn.in"))
       ? parsed.href
       : null;
   } catch {
@@ -85,7 +88,7 @@ const newsFeeds = {
   "college-football": { url: "https://www.espn.com/espn/rss/college-football/news", label: "College football", category: "football" },
   rugby: { url: "https://www.espn.com/espn/rss/rugby/news", label: "Rugby", category: "other" }
 };
-const footballLeagues = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1"];
+const footballLeagues = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions"];
 const tennisTours = [
   { tour: "atp", label: "ATP" },
   { tour: "wta", label: "WTA" }
@@ -250,6 +253,103 @@ async function fetchTennisFixtures(now, endDate) {
   return { fixtures, errors };
 }
 
+async function fetchCricketFixtures() {
+  const scoreboard = await fetchScoreboard(
+    "https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=cricket"
+  );
+  const leagues = scoreboard.sports?.[0]?.leagues || [];
+  const fixtures = [];
+
+  for (const league of leagues) {
+    for (const event of league.events || []) {
+      const competitors = event.competitors || [];
+      const homeComp = competitors.find((team) => team.homeAway === "home") || competitors[0];
+      const awayComp = competitors.find((team) => team.homeAway === "away") || competitors[1];
+      const homeName = homeComp?.displayName || homeComp?.name;
+      const awayName = awayComp?.displayName || awayComp?.name;
+      const link = safeEspnUrl(event.link);
+      if (!homeName || !awayName || !link || !event.date) continue;
+
+      const statusType = event.fullStatus?.type || {};
+      let status = statusType.state === "in"
+        ? statusType.shortDetail || "Live"
+        : statusType.description || "Scheduled";
+      if (statusType.state === "post" && status === "Result") {
+        status = "Final";
+      }
+
+      fixtures.push({
+        id: `cricket-${event.id}`,
+        sport: "Cricket",
+        date: event.date,
+        home: {
+          name: homeName,
+          code: homeComp.abbreviation || homeName.slice(0, 3).toUpperCase(),
+          color: "mark-green"
+        },
+        away: {
+          name: awayName,
+          code: awayComp.abbreviation || awayName.slice(0, 3).toUpperCase(),
+          color: "mark-blue"
+        },
+        homeScore: homeComp.score || "",
+        awayScore: awayComp.score || "",
+        competition: league.name || "Cricket",
+        status,
+        url: link
+      });
+    }
+  }
+
+  return fixtures;
+}
+
+async function fetchF1Fixtures(recentDate, endDate) {
+  const scoreboard = await fetchScoreboard(
+    "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard"
+  );
+  const events = scoreboard.events || [];
+  const fixtures = [];
+
+  for (const event of events) {
+    const link = (event.links || []).map((entry) => safeEspnUrl(entry.href)).find(Boolean);
+    if (!link || !event.date) continue;
+
+    const competitions = event.competitions || [];
+    const raceComp = competitions[competitions.length - 1] || competitions[0];
+    const statusType = raceComp?.status?.type || {};
+    const eventDate = new Date(event.date);
+    const inWindow = eventDate >= recentDate && eventDate <= endDate;
+    if (!inWindow && statusType.state !== "in" && events.length > 1) continue;
+
+    const leader = raceComp?.competitors?.[0]?.athlete?.displayName || raceComp?.competitors?.[0]?.team?.displayName;
+    const status = statusType.state === "in"
+      ? statusType.shortDetail || "Live"
+      : statusType.description || "Scheduled";
+
+    fixtures.push({
+      id: `f1-${event.id}`,
+      sport: "F1",
+      date: event.date,
+      home: {
+        name: event.shortName || event.name,
+        code: "F1",
+        color: "mark-red"
+      },
+      away: {
+        name: leader ? `Leader: ${leader}` : "Formula 1 Grid",
+        code: "GP",
+        color: "mark-orange"
+      },
+      competition: scoreboard.leagues?.[0]?.name || "Formula 1",
+      status,
+      url: link
+    });
+  }
+
+  return fixtures;
+}
+
 module.exports = {
   name: "ESPN",
   newsFeeds,
@@ -257,5 +357,7 @@ module.exports = {
   tennisTours,
   fetchNewsForSport,
   fetchTeamFixtures,
-  fetchTennisFixtures
+  fetchTennisFixtures,
+  fetchCricketFixtures,
+  fetchF1Fixtures
 };

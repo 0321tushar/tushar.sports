@@ -5,6 +5,7 @@ function getFeaturedScore(fixture) {
   const competition = fixture.competition.toLowerCase();
   const teams = `${fixture.home.name} ${fixture.away.name}`.toLowerCase();
   const footballCompetitions = [
+    ["champions league", 110],
     ["premier league", 100],
     ["la liga", 95],
     ["bundesliga", 90],
@@ -16,7 +17,9 @@ function getFeaturedScore(fixture) {
     "liverpool", "manchester city", "manchester united", "newcastle", "paris saint-germain",
     "real madrid", "tottenham", "juventus", "inter milan", "ac milan",
     "boston celtics", "chicago bulls", "golden state warriors", "los angeles lakers",
-    "miami heat", "new york knicks", "philadelphia 76ers"
+    "miami heat", "new york knicks", "philadelphia 76ers",
+    "india", "australia", "england", "pakistan", "south africa", "new zealand",
+    "mumbai indians", "chennai super kings", "royal challengers"
   ];
   const notableTennisPlayers = [
     "alcaraz", "djokovic", "gauff", "medvedev", "rybakina", "sabalenka",
@@ -41,6 +44,17 @@ function getFeaturedScore(fixture) {
     if (notableTennisPlayers.some((player) => teams.includes(player))) {
       score += 70;
     }
+  }
+
+  if (fixture.sport === "Cricket") {
+    score += 60;
+    if (/ipl|indian premier league|world cup|ashes|big bash|t20i|odi|test/i.test(competition)) {
+      score += 40;
+    }
+  }
+
+  if (fixture.sport === "F1") {
+    score += 75;
   }
 
   score += notableTeams.filter((team) => teams.includes(team)).length * 30;
@@ -103,7 +117,9 @@ async function loadFixturesFromProvider(cache) {
   const results = await Promise.allSettled([
     ...recentScoreTasks.map((task) => task.promise),
     ...scoreboardTasks.map((task) => task.promise),
-    sportsProvider.fetchTennisFixtures(now, endDate)
+    sportsProvider.fetchTennisFixtures(now, endDate),
+    sportsProvider.fetchCricketFixtures(),
+    sportsProvider.fetchF1Fixtures(recentDate, endDate)
   ]);
   const fixtures = [];
   const recentFixtures = [];
@@ -111,13 +127,24 @@ async function loadFixturesFromProvider(cache) {
   const staleSources = [];
   let freshSourceCount = 0;
 
+  const tennisIndex = recentScoreTasks.length + scoreboardTasks.length;
+  const cricketIndex = tennisIndex + 1;
+  const f1Index = tennisIndex + 2;
+
   results.forEach((result, index) => {
     if (result.status === "fulfilled") {
-      if (index === recentScoreTasks.length + scoreboardTasks.length) {
+      if (index === tennisIndex) {
         fixtures.push(...result.value.fixtures);
         errors.push(...result.value.errors);
         staleSources.push(...result.value.errors);
         freshSourceCount += sportsProvider.tennisTours.length - result.value.errors.length;
+      } else if (index === cricketIndex) {
+        freshSourceCount += 1;
+        recentFixtures.push(...result.value);
+        fixtures.push(...result.value);
+      } else if (index === f1Index) {
+        freshSourceCount += 1;
+        fixtures.push(...result.value);
       } else if (index < recentScoreTasks.length) {
         freshSourceCount += 1;
         recentFixtures.push(...result.value);
@@ -128,7 +155,13 @@ async function loadFixturesFromProvider(cache) {
     } else {
       const source = index < recentScoreTasks.length
         ? recentScoreTasks[index].key
-        : scoreboardTasks[index - recentScoreTasks.length]?.key || "tennis";
+        : index === tennisIndex
+          ? "tennis"
+          : index === cricketIndex
+            ? "cricket"
+            : index === f1Index
+              ? "f1"
+              : scoreboardTasks[index - recentScoreTasks.length]?.key || "unknown";
       console.error(`Unable to load ${source} fixtures:`, result.reason);
       errors.push(source);
       staleSources.push(source);
@@ -182,8 +215,7 @@ async function loadFixturesFromProvider(cache) {
       /live|progress|half|quarter|period|final|end|complete|full time|^ft$|aet|pen/i.test(fixture.status) &&
       fixture.homeScore != null &&
       fixture.awayScore != null &&
-      fixture.homeScore !== "" &&
-      fixture.awayScore !== ""
+      (fixture.homeScore !== "" || fixture.awayScore !== "")
     )
     .map((fixture) => ({ ...fixture, featuredScore: getFeaturedScore(fixture) }))
     .sort((first, second) => {

@@ -246,7 +246,11 @@ function createFixtureCard(fixture) {
   const matchLink = document.createElement("a");
   matchLink.className = "fixture-link";
   matchLink.href = fixture.url;
-  matchLink.textContent = fixture.sport === "Tennis" ? "View match schedule ↗" : "View match ↗";
+  matchLink.textContent = fixture.sport === "Tennis"
+    ? "View match schedule ↗"
+    : fixture.sport === "F1"
+      ? "View race ↗"
+      : "View match ↗";
 
   card.append(meta, teams, footer, matchLink);
   return card;
@@ -257,7 +261,14 @@ function createTrendingCard(fixture, details = getWatchlistDetails(fixture, Date
   const card = document.createElement("article");
   card.className = "trending-card";
 
-  const hasScore = fixture.homeScore != null && fixture.awayScore != null;
+  const hasScore = fixture.homeScore != null &&
+    fixture.awayScore != null &&
+    (fixture.homeScore !== "" || fixture.awayScore !== "");
+  const scoreText = !hasScore
+    ? "VS"
+    : fixture.homeScore !== "" && fixture.awayScore !== ""
+      ? `${fixture.homeScore} – ${fixture.awayScore}`
+      : `${fixture.homeScore || fixture.awayScore}`;
   const matchStatus = textElement("p", fixture.status || "Scheduled", "trending-match-status");
   if (details.isLive) {
     matchStatus.classList.add("is-live");
@@ -278,7 +289,7 @@ function createTrendingCard(fixture, details = getWatchlistDetails(fixture, Date
   scoreline.className = "trending-scoreline";
   scoreline.append(
     textElement("span", fixture.home.code, `team-mark trending-team-code ${fixture.home.color || ""}`),
-    textElement("strong", hasScore ? `${fixture.homeScore} – ${fixture.awayScore}` : "VS", "trending-score")
+    textElement("strong", scoreText, "trending-score")
   );
   scoreline.append(textElement("span", fixture.away.code, `team-mark trending-team-code ${fixture.away.color || ""}`));
 
