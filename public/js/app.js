@@ -314,6 +314,24 @@ function textElement(tagName, text, className) {
   return element;
 }
 
+function updateMatchFilterButtons(fixtures) {
+  const availableSports = new Set(fixtures.map((fixture) => fixture.sport.toLowerCase()));
+  document.querySelectorAll("[data-match-filter]").forEach((button) => {
+    const sport = button.dataset.matchFilter;
+    const hasMatches = sport === "all" || availableSports.has(sport);
+    button.hidden = !hasMatches;
+  });
+
+  if (matchSportFilter !== "all" && !availableSports.has(matchSportFilter)) {
+    matchSportFilter = "all";
+    document.querySelectorAll("[data-match-filter]").forEach((button) => {
+      const active = button.dataset.matchFilter === "all";
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+}
+
 function filterMatches() {
   if (!fixtureList) return;
 
@@ -386,6 +404,7 @@ async function loadFixtures() {
       .map(createFixtureCard);
     fixtureList.replaceChildren(...cards);
     showAllMatches = false;
+    updateMatchFilterButtons(schedule.fixtures);
     filterMatches();
     currentFixtures = schedule.fixtures;
     currentRecentScores = schedule.trending || [];

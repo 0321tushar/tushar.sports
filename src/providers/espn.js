@@ -318,9 +318,10 @@ async function fetchF1Fixtures(recentDate, endDate) {
     const competitions = event.competitions || [];
     const raceComp = competitions[competitions.length - 1] || competitions[0];
     const statusType = raceComp?.status?.type || {};
+    if (statusType.state === "post") continue;
     const eventDate = new Date(event.date);
     const inWindow = eventDate >= recentDate && eventDate <= endDate;
-    if (!inWindow && statusType.state !== "in" && events.length > 1) continue;
+    if (!inWindow && statusType.state !== "in") continue;
 
     const leader = raceComp?.competitors?.[0]?.athlete?.displayName || raceComp?.competitors?.[0]?.team?.displayName;
     const status = statusType.state === "in"

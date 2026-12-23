@@ -1,6 +1,10 @@
 const cacheStore = require("./cache-store");
 const sportsProvider = require("../providers/espn");
 
+function isUpcomingOrLiveFixture(fixture) {
+  return !/final|complete|full time|^ft$|aet|pen|postponed|cancel/i.test(fixture.status || "");
+}
+
 function getFeaturedScore(fixture) {
   const competition = fixture.competition.toLowerCase();
   const teams = `${fixture.home.name} ${fixture.away.name}`.toLowerCase();
@@ -141,16 +145,17 @@ async function loadFixturesFromProvider(cache) {
       } else if (index === cricketIndex) {
         freshSourceCount += 1;
         recentFixtures.push(...result.value);
-        fixtures.push(...result.value);
+        fixtures.push(...result.value.filter(isUpcomingOrLiveFixture));
       } else if (index === f1Index) {
         freshSourceCount += 1;
-        fixtures.push(...result.value);
+        fixtures.push(...result.value.filter(isUpcomingOrLiveFixture));
       } else if (index < recentScoreTasks.length) {
         freshSourceCount += 1;
         recentFixtures.push(...result.value);
       } else {
         freshSourceCount += 1;
-        fixtures.push(...result.value);
+        recentFixtures.push(...result.value);
+        fixtures.push(...result.value.filter(isUpcomingOrLiveFixture));
       }
     } else {
       const source = index < recentScoreTasks.length
