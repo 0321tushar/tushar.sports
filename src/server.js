@@ -11,15 +11,21 @@ const port = Number(process.env.PORT) || 3000;
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
+  [".ico", "image/x-icon"],
+  [".jpeg", "image/jpeg"],
+  [".jpg", "image/jpeg"],
   [".js", "text/javascript; charset=utf-8"],
-  [".json", "application/json; charset=utf-8"]
+  [".json", "application/json; charset=utf-8"],
+  [".png", "image/png"],
+  [".svg", "image/svg+xml"],
+  [".webp", "image/webp"]
 ]);
 
-function sendText(response, statusCode, message, contentType = "text/plain; charset=utf-8") {
+function sendText(response, statusCode, message, contentType = "text/plain; charset=utf-8", cacheControl = "no-store") {
   response.writeHead(statusCode, {
     "Content-Type": contentType,
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "no-store"
+    "Cache-Control": cacheControl
   });
   response.end(message);
 }
@@ -53,7 +59,13 @@ async function handleApiRequest(request, response, pathname) {
     if (!requireGet(request, response)) return true;
     try {
       const schedule = await fixtureService.getFixtures();
-      sendText(response, 200, JSON.stringify(schedule), "application/json; charset=utf-8");
+      sendText(
+        response,
+        200,
+        JSON.stringify(schedule),
+        "application/json; charset=utf-8",
+        "public, s-maxage=120, stale-while-revalidate=300"
+      );
     } catch (error) {
       console.error("Unable to load live match schedules:", error);
       sendText(response, 502, JSON.stringify({ error: "Live match schedules are temporarily unavailable." }), "application/json; charset=utf-8");
@@ -65,7 +77,13 @@ async function handleApiRequest(request, response, pathname) {
     if (!requireGet(request, response)) return true;
     try {
       const news = await newsService.getNews();
-      sendText(response, 200, JSON.stringify(news), "application/json; charset=utf-8");
+      sendText(
+        response,
+        200,
+        JSON.stringify(news),
+        "application/json; charset=utf-8",
+        "public, s-maxage=300, stale-while-revalidate=600"
+      );
     } catch (error) {
       console.error("Unable to load live sports news:", error);
       sendText(response, 502, JSON.stringify({ error: "Live sports news is temporarily unavailable." }), "application/json; charset=utf-8");
@@ -100,12 +118,16 @@ async function serveStaticFile(request, response, pathname) {
   }
 
   try {
+    const ext = path.extname(filePath).toLowerCase();
     const content = await fs.readFile(filePath);
-    const contentType = contentTypes.get(path.extname(filePath)) || "application/octet-stream";
+    const contentType = contentTypes.get(ext) || "application/octet-stream";
+    const cacheControl = ext === ".html"
+      ? "public, max-age=0, must-revalidate"
+      : "public, max-age=300, stale-while-revalidate=86400";
     response.writeHead(200, {
       "Content-Type": contentType,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store"
+      "Cache-Control": cacheControl
     });
     response.end(request.method === "HEAD" ? undefined : content);
   } catch (error) {

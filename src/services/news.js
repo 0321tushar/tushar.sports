@@ -1,11 +1,25 @@
 const cacheStore = require("./cache-store");
 const sportsProvider = require("../providers/espn");
 
+let inFlightNews = null;
+
 async function getNews() {
   const cache = cacheStore.getCache("news");
   if (cache && cache.expiresAt > Date.now()) {
     return cache.value;
   }
+
+  if (inFlightNews) {
+    return inFlightNews;
+  }
+
+  inFlightNews = loadNewsFromProvider(cache).finally(() => {
+    inFlightNews = null;
+  });
+  return inFlightNews;
+}
+
+async function loadNewsFromProvider(cache) {
 
   const results = await Promise.allSettled(
     Object.entries(sportsProvider.newsFeeds).map(([sport, feed]) => sportsProvider.fetchNewsForSport(sport, feed))

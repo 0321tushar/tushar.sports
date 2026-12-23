@@ -398,6 +398,15 @@ async function loadFixtures() {
     }
   } catch (error) {
     console.error("Unable to load fixtures from the local server:", error);
+    if (trendingStatus) {
+      trendingStatus.textContent = "Live match schedules are temporarily unavailable.";
+    }
+    if (matchCount) {
+      matchCount.textContent = "0 matches";
+    }
+    if (matchEmpty) {
+      matchEmpty.hidden = false;
+    }
   }
 }
 
@@ -702,6 +711,7 @@ footerDialog?.addEventListener("click", (event) => {
   if (event.target === footerDialog) footerDialog.close();
 });
 
+showHeroPhoto(selectedHeroPhoto);
 loadFixtures();
 loadNews();
 if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

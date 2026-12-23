@@ -48,11 +48,25 @@ function getFeaturedScore(fixture) {
   return score;
 }
 
+let inFlightFixtures = null;
+
 async function getFixtures() {
   const cache = cacheStore.getCache("fixtures");
   if (cache && cache.expiresAt > Date.now()) {
     return cache.value;
   }
+
+  if (inFlightFixtures) {
+    return inFlightFixtures;
+  }
+
+  inFlightFixtures = loadFixturesFromProvider(cache).finally(() => {
+    inFlightFixtures = null;
+  });
+  return inFlightFixtures;
+}
+
+async function loadFixturesFromProvider(cache) {
 
   const now = new Date();
   const endDate = new Date(now);

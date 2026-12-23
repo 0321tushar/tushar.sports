@@ -1,7 +1,11 @@
 const fs = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 
-const cacheFilePath = path.join(__dirname, "..", "..", ".sports-cache.json");
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const cacheFilePath = isServerless
+  ? path.join(os.tmpdir(), ".sports-cache.json")
+  : path.join(__dirname, "..", "..", ".sports-cache.json");
 const durations = {
   news: 5 * 60 * 1000,
   fixtures: 2 * 60 * 1000
